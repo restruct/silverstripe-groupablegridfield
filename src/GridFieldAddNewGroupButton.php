@@ -85,16 +85,19 @@ class GridFieldAddNewGroupButton
     public function getHTMLFragments($grid)
     {
         // Check privileges: canWrite on record OR canCreate on gridfieldmodel
+        # Via canRender(), which is null-safe on getForm()/getRecord(); the old inline check was not
         if (!$this->canRender($grid)) {
             return [];
         }
-
 
         if (!$groupable = $grid->getConfig()->getComponentByType(GridFieldGroupable::class)) {
             throw new Exception('GridFieldAddNewGroupButton requires the GridFieldGroupable component');
         } else {
             $groupLabel = $groupable->getOption('groupFieldLabel');
             $this->groupsRelationField = $groupable->getOption('groupsFieldOnSource');
+            # No setOption('dividerTemplate') here: that only worked when this button rendered before
+            # GridFieldGroupable, and it clobbered custom templates. GridFieldGroupable resolves the
+            # enhanced divider itself at render time, via canRender().
         }
         if (!$this->groupsRelationField) {
             throw new Exception('GridFieldAddNewGroupButton requires the GridFieldGroupable component to have groupsFieldOnSource set');

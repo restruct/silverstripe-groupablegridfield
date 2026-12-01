@@ -15,6 +15,8 @@ use Symbiote\MultiValueField\ORM\FieldType\MultiValueField;
  * array, or null when empty) and the composite 'Value' column exists.
  */
 class GroupableDataField
+    # Not DBComposite: that base had no composite_db (no columns scaffolded) and no getValue(),
+    # which could yield the field instance itself instead of array|null
     extends MultiValueField
 {
 
