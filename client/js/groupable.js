@@ -35,7 +35,6 @@
             // Mode: 'multivalue' (legacy) or 'dataobject'
             GroupMode: 'multivalue',
 
-            //onmatch: function() {
             onadd: function() {
                 var self = this; // this & self are already a jQuery obj
 
@@ -273,7 +272,6 @@
                 // Regular item drag (not a group boundary)
                 // set correct area on row/item areaselect
                 var groupKey = ui.item.prevAll('.groupable-bound').first().data('groupKey');
-                // $('.col-'+ this.getItemGroupField(),ui.item).find('select, input').val(groupKey);
                 $('.col-reorder .ss-groupable-hidden-group',ui.item).val(groupKey);
 
                 // Save group on object/rel
@@ -357,12 +355,6 @@
                                 // and land in the error callback below. Do NOT sniff the HTML body for 'error'
                                 // substrings — that false-positived on legitimate grid content (titles, CSS
                                 // classnames etc. containing 'error') and wrongly marked the form dirty.
-                                // if (response.indexOf('ERROR') !== -1 || response.indexOf('error') !== -1) {
-                                //     console.error('Server returned error in response');
-                                //     // Mark as changed since save failed but DOM state is different
-                                //     var cmsForm = $('.cms-edit-form');
-                                //     cmsForm.addClass('changed');
-                                // } else {
 
                                 // Success - data was saved, no need to mark form dirty
                                 if (typeof ss !== 'undefined' && ss.StatusMessage) {

@@ -27,12 +27,10 @@ use SilverStripe\ORM\ManyManyThroughList;
 # Correction: they are left UNTYPED instead. A groups method may return a plain filtered DataList
 # (2.x accepted any SS_List), which is not a Relation; a Relation type made that a TypeError, an
 # Error that the handlers' catch (Exception) does not catch. Relation is kept for the docblocks.
-//use SilverStripe\ORM\SS_List;
 use SilverStripe\ORM\Relation;
 use SilverStripe\Security\SecurityToken;
 # ArrayData is NOT imported: it moved namespace in Silverstripe 6 (View\ArrayData -> Model\ArrayData)
 # with no alias left behind, so it is resolved per major in create_array_data() below
-//use SilverStripe\View\ArrayData;
 use SilverStripe\View\Requirements;
 use Symbiote\GridFieldExtensions\GridFieldOrderableRows;
 use Symbiote\MultiValueField\Fields\KeyValueField;
@@ -420,8 +418,6 @@ class GridFieldGroupable
      * @return string The table name
      * @throws Exception If sort field cannot be found
      */
-    // public function getGroupSortTable(SS_List $groupList): string  // old: SS5-only type, TypeError on SS6 (broke handleGroupReorder there)
-    // public function getGroupSortTable(Relation $groupList): string  // old (4.0 draft): narrower than 2.x, a plain DataList groups source threw a TypeError
     public function getGroupSortTable($groupList): string
     {
         $field = $this->groupSortField;
@@ -448,7 +444,6 @@ class GridFieldGroupable
         // Field is on the DataObject itself
         $classes = ClassInfo::dataClassesFor($groupList->dataClass());
         foreach ($classes as $class) {
-            // if (DataObject::singleton($class)->hasOwnTableDatabaseField($field)) {  // old: method no longer exists (SS5 or SS6) — every reorder with a sort field on the group DataObject errored
             # Same test the old method made: is $field a DB column on THIS class's own table
             if (DataObject::getSchema()->fieldSpec($class, $field, DataObjectSchema::DB_ONLY | DataObjectSchema::UNINHERITED)) {
                 return DataObject::getSchema()->tableName($class);
@@ -517,7 +512,6 @@ class GridFieldGroupable
      *                         Returns: ['success' => bool, 'message' => string, 'redirect' => string|null]
      * @return $this
      */
-    // public function addGroupAction(string $name, string $icon, string $title, Closure $handler): self  // old: icon/title order contradicted the README + only known consumer
     public function addGroupAction(string $name, string $title, string $icon, Closure $handler): self
     {
         $this->groupActions[$name] = [
@@ -850,7 +844,6 @@ class GridFieldGroupable
 
         // insert divider js tmpl
         $groupsField = (is_string($this->getOption('groupsFieldOnSource')) ? $this->getOption('groupsFieldOnSource') : '');
-        // $data = new ArrayData([  // old: SS5-only class name, see create_array_data()
         $data = self::create_array_data([
             'ColSpan' => $grid->getColumnCount() - 1,
             'GroupFieldLabel' => $this->groupFieldLabel,
@@ -865,9 +858,6 @@ class GridFieldGroupable
 
         // Select template: use DataObject template if in DataObject mode and no custom template set
         $template = $this->dividerTemplate;
-        // if ($this->isDataObjectMode() && $template === 'GFGroupableDivider') {
-        //     $template = 'GFDataObjectGroupableDivider';
-        // }
         if ($template === 'GFGroupableDivider') {  # only auto-resolve when no custom template was set
             if ($this->isDataObjectMode()) {
                 $template = 'GFDataObjectGroupableDivider';
@@ -965,7 +955,6 @@ class GridFieldGroupable
         } else {
             // boundary was dragged
             $groupsFieldOnSource = $this->groupsFieldOnSource;
-            // $groupData = $request->requestVar($groupsFieldOnSource);  // old: top-level request var — divider inputs are now namespaced under the grid name
             $gridValue = $request->requestVar($grid->getName());
             $groupData = (is_array($gridValue) && $groupsFieldOnSource) ? ($gridValue[$groupsFieldOnSource] ?? null) : null;
             if (!$groupData && $groupsFieldOnSource) {
@@ -998,7 +987,6 @@ class GridFieldGroupable
         // JS now sends data in the same format as grid.reload(), so we can always use handleReorder
         $orderableRowsComponent = $grid->getConfig()->getComponentByType(GridFieldOrderableRows::class);
 
-        // if ($orderableRowsComponent && $orderableRowsComponent->immediateUpdate) {  // old: $immediateUpdate is PROTECTED on GridFieldOrderableRows — this fataled in immediate/AJAX mode
         if ($orderableRowsComponent && $orderableRowsComponent->getImmediateUpdate()) {
             return $orderableRowsComponent->handleReorder($grid, $request);
         }
@@ -1353,7 +1341,6 @@ class GridFieldGroupable
             // Execute the action handler
             $action = $this->groupActions[$actionName];
             $handler = $action['handler'];
-            // $result = $handler($grid, $group, $record);  // old: contradicted the documented handler signature — README-following consumers received the group as $sourceRecord (and vice versa) and 4-param closures fataled
             # Handler signature per README: ($gridField, $sourceRecord, $group, $actionData)
             $result = $handler($grid, $record, $group, $request->postVars());
 
@@ -1462,7 +1449,6 @@ class GridFieldGroupable
                         ]);
                     }
                     // No items, safe to delete
-                    // $group->delete();  // old: left the many_many join row behind (only the group row went)
                     $this->deleteGroupRecord($groupList, $group);
                     $result = [
                         'success' => true,
@@ -1502,7 +1488,6 @@ class GridFieldGroupable
                     # veto thrown there (e.g. ValidationException) aborts before anything was changed.
                     # The items are found again below by their (still set) group key, so they are
                     # unassigned all the same.
-                    // $this->deleteGroupRecord($groupList, $group);  // old (4.0 draft): deleting while the items still pointed at the group ran the group's cascade_deletes over them, so they were DELETED while the message said "unassigned"
                     # Unassign the items first, THEN delete the group while it is still linked to its
                     # owner (what #11 needs: onBeforeDelete() can resolve its parent), then drop a
                     # many_many link. All of it in one transaction, so a veto thrown in the group's
@@ -1524,15 +1509,10 @@ class GridFieldGroupable
                         $this->deleteGroupRecord($groupList, $group);
                     });
 
-                    // Remove group from relation and delete
-                    // $groupList->remove($group);  // old (#11): unlinked the group BEFORE delete(), so its onBeforeDelete() could not resolve the parent, and a veto thrown there left an unlinked but still existing record
-                    // $group->delete();  // now done by deleteGroupRecord() above, after the items are unassigned, before the link is dropped
-
                     $result = [
                         'success' => true,
                         'message' => sprintf(
                             'Group deleted. %d item(s) unassigned.',
-                            // $itemsInGroup->count()  // old: lazy list re-evaluates after unassigning → always reported 0
                             $unassignedCount
                         ),
                     ];
@@ -1573,7 +1553,6 @@ class GridFieldGroupable
      *        (or a plain DataList of groups, which has no link to drop); untyped, see getGroupSortTable()
      * @param DataObject $group a member of $groupList
      */
-    // protected function deleteGroupRecord(Relation $groupList, DataObject $group): void  // old (4.0 draft): TypeError for a plain DataList groups source
     protected function deleteGroupRecord($groupList, DataObject $group): void
     {
         $groupID = $group->ID;
@@ -1700,14 +1679,8 @@ class GridFieldGroupable
 
     public function handleSave(GridField $grid, DataObjectInterface $record)
     {
-//        $list = $grid->getList();
-//        $value = $grid->Value();
-//        if (!isset($value[__CLASS__]) || !is_array($value[__CLASS__])) {
-//            return;
-//        }
         $groupsFieldOnSource = $this->groupsFieldOnSource;
         // probably not the correct way to get the submitted data, but it works for now...
-        // $groupData = Controller::curr()->getRequest()->requestVar($groupsFieldOnSource);  // old: raw request read — divider inputs are now namespaced under the grid name and arrive in the grid's own submitted value
         $groupData = $this->getSubmittedGroupsData($grid);
 
         if ($groupsFieldOnSource && $groupData && ($form = $grid->getForm()) && ($record = $form->getRecord())) {
@@ -1716,14 +1689,13 @@ class GridFieldGroupable
         }
 
         // and update each record's section if not already done via Ajax
-        // if (!$this->immediateUpdate) {  // old: own never-synced flag (default true) — with OrderableRows::setImmediateUpdate(false) the JS deferred to form-save but this branch got skipped, silently reverting drag-assignments
         if (!$this->getImmediateUpdate($grid)) {
             $groupField = $this->getOption('groupField');
             $list = $grid->getList();
-            // $values = $grid->Value();  // old: FormField::Value() is deprecated in 5.4 and REMOVED in SS6
             # dataValue() returns the raw submitted value on SS5 and SS6 alike (FormField::$value, as
             # Value() did on SS5 and getValue() does on SS6), so one call serves both majors
             $values = $grid->dataValue();
+            # Kept as a reference: a var_dump sample of the submitted value the checks below expect
 //            "GridFieldGroupable"]=>
 //              array(10) {
 //                        [5]=>
@@ -1767,11 +1739,6 @@ class GridFieldGroupable
                     $item->write();
                 }
             }
-
-//            $sortedIDs = $this->getSortedIDs($value);
-//            if ($sortedIDs) {
-//                $this->executeReorder($grid, $sortedIDs);
-//            }
         }
 
     }
@@ -1793,15 +1760,11 @@ class GridFieldGroupable
             return null;
         }
 
-        // $value = $grid->Value();  // old: removed in SS6, see handleSave()
         $value = $grid->dataValue();
         $groupData = is_array($value) ? ($value[$groupsFieldOnSource] ?? null) : null;
 
-        // if (!$groupData && Controller::has_curr()) {  // old: has_curr() is removed in SS6 (fatal)
         # Valid on SS6 (no has_curr(); curr() returns null silently) and silent on an empty SS5 stack,
         # where a bare curr() raises E_USER_WARNING - see SSKB profiles/core-principles.md (has_curr block)
-        // $controller = (method_exists(Controller::class, 'has_curr') && !Controller::has_curr()) ? null : Controller::curr();  // old (4.0 draft): ran on every save, so SS5 raised has_curr()'s 5.4.0 deprecation notice even when the grid value carried the groups
-        // if (!$groupData && $controller) {
         # Only look for a controller when the fallback is needed (v2 short-circuited on !$groupData too)
         if (!$groupData) {
             $controller = (method_exists(Controller::class, 'has_curr') && !Controller::has_curr()) ? null : Controller::curr();
@@ -1823,7 +1786,6 @@ class GridFieldGroupable
         // unset 'none' (not sent anymore because 'none' key gets 'disabled' and is thus not submitted anymore
         // key has become '' (empty string) anyway
         // left here because why not...
-        // $keyvals = $keyValueField->Value(); // old: FormField::Value() is removed in SS6
         $keyvals = $keyValueField->dataValue(); // now a key-value list, with empty vals already filtered out
         if (array_key_exists('none', $keyvals)) unset($keyvals['none']);
         $keyValueField->setValue($keyvals);
@@ -1836,7 +1798,6 @@ class GridFieldGroupable
         # request), that stale array would WIN over the just-updated {field}Value column when the record
         # is written — DataObject::write() serializes $record[$field] when present, silently reverting
         # the saveInto() above. Setting the fresh map keeps cache, change-tracking and column in sync.
-        // $record->setField($groupsFieldOnSource, $keyValueField->Value());  // old: removed in SS6
         $record->setField($groupsFieldOnSource, $keyValueField->dataValue());
     }
 
@@ -1863,7 +1824,6 @@ class GridFieldGroupable
         $classes = ClassInfo::dataClassesFor($list->dataClass());
 
         foreach ($classes as $class) {
-            // if (singleton($class)->hasOwnTableDatabaseField($field)) {  // old: method no longer exists (SS5 or SS6)
             if (DataObject::getSchema()->fieldSpec($class, $field, DataObjectSchema::DB_ONLY | DataObjectSchema::UNINHERITED)) {
                 return $class;
             }
