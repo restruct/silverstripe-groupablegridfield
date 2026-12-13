@@ -103,6 +103,10 @@ the JS and the PHP save paths), so the two can never get out of sync:
 - *deferred* (`setImmediateUpdate(false)`): changes are written to per-row hidden inputs and persist when
   the form is saved (via `GridFieldGroupable::handleSave`)
 
+In DataObject mode a dragged group order follows the same rule: with deferred saving it is kept in hidden
+inputs (`{GridName}[GridFieldGroupableGroupOrder][]`) and stored when the form is saved (since 2.4.4; up to
+2.4.3 it was lost on save).
+
 The public `GridFieldGroupable::$immediateUpdate` property is only consulted when no OrderableRows
 component is configured (which is unsupported anyway) — do not use it.
 
