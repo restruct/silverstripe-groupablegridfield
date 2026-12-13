@@ -6,7 +6,7 @@ use SilverStripe\Dev\TestOnly;
 use SilverStripe\ORM\DataObject;
 
 /**
- * Group fixture for DataObject mode tests — mirrors ELP's KK sections (DataSyncItem):
+ * Group fixture for DataObject mode tests - a typical shape:
  * a real record with title, metadata and sort fields.
  */
 class GroupableSection extends DataObject implements TestOnly
