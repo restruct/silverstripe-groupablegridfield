@@ -358,7 +358,8 @@
 
             /**
              * After a whole-group drag: store the new group order (DataObject mode, immediate saving),
-             * else mark the form changed.
+             * else mark the form changed (and, DataObject mode with deferred saving, keep the order in
+             * hidden inputs for the form save, #22).
              */
             afterGroupDrag: function(grid) {
                 // Check if group sorting is enabled (DataObject mode)
@@ -409,6 +410,22 @@
                             }
                         });
                         return; // Don't continue to item reordering
+                    }
+
+                    // Deferred saving (#22): nothing is posted now, so keep the new order in hidden
+                    // inputs that the form save submits and GridFieldGroupable::handleSave() stores.
+                    // Only written after a group drag: a save without one submits no order. The input
+                    // name ({GridName}[GridFieldGroupableGroupOrder][]) comes from the server.
+                    var orderName = grid.data('groupable-group-order-name');
+                    if (groupOrder.length > 0 && orderName) {
+                        var orderHolder = grid.children('.ss-groupable-group-order');
+                        if (!orderHolder.length) {
+                            orderHolder = $('<div class="ss-groupable-group-order" hidden></div>').appendTo(grid);
+                        }
+                        orderHolder.empty();
+                        $.each(groupOrder, function(i, groupId) {
+                            orderHolder.append($('<input type="hidden">').attr('name', orderName).val(groupId));
+                        });
                     }
                 }
 

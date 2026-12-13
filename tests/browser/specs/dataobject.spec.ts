@@ -304,6 +304,24 @@ test('deferred saving (OrderableRows immediate update off): a drag marks the for
     expect(after.map(([name, items]) => [name, [...items].sort()])).toEqual([['Alpha', ['A2']], ['Beta', ['A1', 'B1']], ['Gamma', []], ['No section', ['U1']]]);
 });
 
+// Regression (#22): with deferred saving a dragged group order looked right, marked the form changed,
+// and was then lost on save: nothing posted it, and handleSave() never wrote the group sort field.
+test('deferred saving: a dragged group order is stored when the form is saved, not before', async ({ page }) => {
+    const { id, grid } = await freshSource(page, 'do', 'DO deferred group order', 'deferred');
+    await expect(grid).not.toHaveAttribute('data-immediate-update', '1');
+
+    let requests = 0;
+    page.on('request', (r) => r.url().includes('/group_reorder') && requests++);
+    await dragRow(page, divider(grid, 'Gamma'), divider(grid, 'Alpha'), 'above');
+    const expected = [['Gamma', []], ['Alpha', ['A1', 'A2']], ['Beta', ['B1']], ['No section', ['U1']]];
+    await expect.poll(() => layout(grid)).toEqual(expected);
+    expect(requests, 'nothing saved before the form is').toBe(0);
+    await expect(editForm(page)).toHaveClass(/\bchanged\b/);
+
+    await saveForm(page);
+    expect(await layout(await openSource(page, 'do', id))).toEqual(expected);
+});
+
 // Regression (#14): the non-inline add-group button targeted a Bootstrap modal that was never
 // rendered, and neither CMS loads Bootstrap's modal JS, so it did nothing. It now opens a jQuery UI
 // dialog (the dialog both CMS majors still ship for non-React code) that names and creates the group

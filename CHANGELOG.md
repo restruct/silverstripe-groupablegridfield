@@ -1,5 +1,18 @@
 # Changelog
 
+## 5.0.1 (2026-12-13)
+
+### Fixed
+
+- **DataObject mode with deferred saving: a dragged group order is stored when the form is saved**
+  (#22). With `GridFieldOrderableRows::setImmediateUpdate(false)` a whole-group drag looked right
+  and marked the form changed, but nothing stored the new order, so the groups were back in their
+  old order after a reload. The drag now keeps the order in hidden inputs under the grid
+  (`{GridName}[GridFieldGroupableGroupOrder][]`, written only after a group drag), and
+  `handleSave()` stores it through the same code as the `group_reorder` endpoint (now
+  `applyGroupOrder()`, with the `onBeforeReorderGroups` / `onAfterReorderGroups` hooks). Only groups
+  of the record being saved are touched. Immediate saving is unchanged.
+
 ## 5.0.0 (2026-12-13)
 
 API cleanup (#10): what 4.x kept only for code written against 2.x before 2.4 is removed. See
