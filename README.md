@@ -67,7 +67,7 @@ grid attribute is `data-groupable-mode="multivalue"`.)*
 
 | Branch        | Module Version | Silverstripe    | PHP            |
 |---------------|----------------|-----------------|----------------|
-| `main`        | `4.x`          | ^5 \|\| ^6      | ^8.1 (SS6: 8.3+) |
+| `main`        | `5.x`          | ^5 \|\| ^6      | ^8.1 (SS6: 8.3+) |
 | `v2`          | `2.x`          | ^4 \|\| ^5      | ^8.1           |
 | (tag only)    | `3.0.0`        | ^6              | 8.3+           |
 | (tags only)   | `1.x`          | ^4              | ^7.4 \|\| ^8.0 |
@@ -76,15 +76,15 @@ grid attribute is `data-groupable-mode="multivalue"`.)*
 `main` is the maintained line: one codebase for Silverstripe 5 and 6. `v2` gets security and bug
 fixes for Silverstripe 4 projects only; Silverstripe 4 reached end of life in April 2025 and is not
 supported or tested on `main`. `3.0.0` was an unfinished Silverstripe 6 port of 2.0.0 and lacks
-everything from 2.1 onwards (DataObject mode among it); `4.x` supersedes it. Upgrading from 2.x or
-3.0.0: see [UPGRADING.md](UPGRADING.md) and [CHANGELOG.md](CHANGELOG.md).
+everything from 2.1 onwards (DataObject mode among it); `4.x` superseded it. Upgrading from 2.x,
+3.0.0 or 4.x: see [UPGRADING.md](UPGRADING.md) and [CHANGELOG.md](CHANGELOG.md).
 
 **`composer.json` is the source of truth** for exact version constraints; this table is a quick
 reference.
 
 ### Requirements
 
-- Silverstripe ^5 || ^6 (4.x, `main`); Silverstripe 4 projects use the 2.x tags
+- Silverstripe ^5 || ^6 (5.x, `main`); Silverstripe 4 projects use the 2.x tags
 - symbiote/silverstripe-gridfieldextensions - `GridFieldOrderableRows` is a **hard requirement**:
   `GridFieldGroupable` raises a `user_error` when it is missing, and derives immediate-vs-deferred
   saving from it
@@ -199,8 +199,8 @@ component (both the JS and the PHP save paths), so the two can never get out of 
 In DataObject mode, the order of the groups is only saved in *immediate* mode: with deferred saving,
 a dragged group order is not saved with the form.
 
-The public `GridFieldGroupable::$immediateUpdate` property is only consulted when no OrderableRows
-component is configured (which is unsupported anyway) - do not use it.
+`GridFieldGroupable` has no immediate/deferred setting of its own: its public `$immediateUpdate`
+property was removed in 5.0.0 (see [UPGRADING.md](UPGRADING.md)).
 
 #### DataObject mode options
 
@@ -367,6 +367,11 @@ available in DataObject mode:
 - `o.metaFields` - The metadata fields as a list of `{field, value, ...display options}`, as the
   default template loops over them
 - `{%=o.editableTitle%}` - Whether title is editable
+
+A custom MultiValue divider that edits the groups must name its inputs under the grid's name, as
+`GFEnhancedGroupableDivider.ss` does: `{GridName}[{groupsField}][key][]` and
+`{GridName}[{groupsField}][val][]` (the template gets `$GridName` and `$GroupsFieldNameOnSource`).
+Since 5.0.0 inputs named `{groupsField}[key][]` at the top level of the form are ignored.
 
 The add-group buttons render `GFAddNewGroupButton.ss` and `GFAddNewDataObjectGroupButton.ss`
 (`GridFieldAddNewDataObjectGroupButton::setTemplate()` sets another).

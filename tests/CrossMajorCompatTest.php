@@ -196,32 +196,6 @@ class CrossMajorCompatTest extends SapphireTest
     }
 
     /**
-     * SS6: Controller::has_curr() is removed. The pre-2.4 fallback that reads top-level
-     * {groupsField}[key][] request vars must still work through the replacement.
-     */
-    public function testSubmittedGroupsFallBackToTopLevelRequestVars(): void
-    {
-        $controller = $this->pushController([
-            'Sections' => [
-                'key' => ['sec_a', 'sec_c'],
-                'val' => ['Alpha', 'Gamma'],
-            ],
-        ]);
-        $Source = $this->createLegacySource();
-        [$grid, $groupable] = $this->buildLegacyGrid($Source, $controller, true);
-        # Nothing arrives in the grid's own value, so the fallback is the only source
-        $grid->setValue(null);
-
-        $groupable->handleSave($grid, $Source);
-        $Source->write();
-
-        $this->assertSame(
-            ['sec_a' => 'Alpha', 'sec_c' => 'Gamma'],
-            GroupableLegacySource::get()->byID($Source->ID)->dbObject('Sections')->getValue()
-        );
-    }
-
-    /**
      * SS5 + SS6: with no current controller (CLI, a queued job) handleSave must stay silent. A bare
      * Controller::curr() raises E_USER_WARNING on SS5, which PHPUnit 9 turns into an error here.
      */

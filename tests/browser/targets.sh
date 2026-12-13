@@ -7,7 +7,7 @@
 BROWSER_PACKAGE="restruct/silverstripe-groupable-gridfield"
 BROWSER_TARGETS="ss5 ss6"
 
-# This branch (main, 4.x) requires framework ^5 || ^6, so it serves BOTH majors (empty ref = the
+# This branch (main, 5.x) requires framework ^5 || ^6, so it serves BOTH majors (empty ref = the
 # checkout the runner was given). The v2 line (2.x, framework ^4 || ^5) is the only line serving
 # Silverstripe 4; it has no browser target yet (no ss4 port is assigned in PORTS.md).
 SS5_RECIPE="^5"
