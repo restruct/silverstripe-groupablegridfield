@@ -4,7 +4,6 @@ namespace Restruct\Silverstripe\GroupableGridfield;
 
 use Closure;
 use Exception;
-use SilverStripe\Control\Controller;
 use SilverStripe\Control\HTTPRequest;
 use SilverStripe\Control\RequestHandler;
 use SilverStripe\Core\ClassInfo;
@@ -88,18 +87,11 @@ class GridFieldGroupable
      */
     protected $groupsFieldOnSource;
 
-    /**
-     * If true, group assignments are saved immediately via AJAX.
-     * If false, they are saved when the form is submitted.
-     *
-     * NB: FALLBACK ONLY — when a GridFieldOrderableRows component is present (it effectively is
-     * required, see getHTMLFragments), immediate-mode is DERIVED from that component via
-     * getImmediateUpdate($grid). The JS keys off OrderableRows' `data-immediate-update` attribute,
-     * so a diverging own flag made drag-assignments silently revert on form save (JS deferred the
-     * per-row hidden inputs to form-save while handleSave skipped its persistence branch).
-     * Configure immediate-mode on GridFieldOrderableRows::setImmediateUpdate() instead.
-     */
-    public bool $immediateUpdate = true;
+    # The public $immediateUpdate property is removed (5.0.0, #10). A diverging own flag made
+    # drag-assignments silently revert on form save (JS deferred the per-row hidden inputs to
+    # form-save while handleSave skipped its persistence branch). Immediate mode is derived from
+    # GridFieldOrderableRows alone, see getImmediateUpdate($grid); configure it with
+    # GridFieldOrderableRows::setImmediateUpdate().
 
     /**
      * If true (default), saves item reorders without refreshing the full GridField.
@@ -679,14 +671,15 @@ class GridFieldGroupable
      * component's own $immediateUpdate still true), the JS correctly deferred drag-assignments to
      * form-save via per-row hidden inputs, but handleSave() skipped its persistence branch — the
      * item LOOKED moved and silently reverted after save.
-     * The public $immediateUpdate property is only consulted when no OrderableRows is configured.
+     * Without an OrderableRows component (unsupported) it is on: the default of the own
+     * $immediateUpdate property this used to fall back to, removed in 5.0.0 (#10).
      */
     public function getImmediateUpdate(GridField $grid): bool
     {
         $orderable = $grid->getConfig()->getComponentByType(GridFieldOrderableRows::class);
 
         # NB symbiote's property is protected — always go through its getter (direct access fatals)
-        return $orderable ? (bool) $orderable->getImmediateUpdate() : $this->immediateUpdate;
+        return $orderable ? (bool) $orderable->getImmediateUpdate() : true;
     }
 
     /**
@@ -962,12 +955,10 @@ class GridFieldGroupable
             $groupsFieldOnSource = $this->groupsFieldOnSource;
             # The divider inputs are namespaced under the grid name, so the groups arrive inside the
             # grid's own value, not as a top-level request var
+            # (the pre-2.4 fallback to top-level {groupsField}[key][] request vars is removed in
+            # 5.0.0, #10: a custom divider template must name its inputs {GridName}[{groupsField}][...])
             $gridValue = $request->requestVar($grid->getName());
             $groupData = (is_array($gridValue) && $groupsFieldOnSource) ? ($gridValue[$groupsFieldOnSource] ?? null) : null;
-            if (!$groupData && $groupsFieldOnSource) {
-                # BC fallback: custom divider templates may still submit pre-2.4 top-level {groupsField}[key][] inputs
-                $groupData = $request->requestVar($groupsFieldOnSource);
-            }
 
             if ($groupsFieldOnSource && $groupData && ($form = $grid->getForm()) && ($record = $form->getRecord())) {
                 # This branch writes the SOURCE record, so check canEdit() on it, as every other
@@ -1763,8 +1754,9 @@ class GridFieldGroupable
      *
      * Primary source is the grid's own submitted value — the divider inputs are namespaced as
      * {GridName}[{groupsField}][key][] so Form::loadDataFrom delivers them via $grid->dataValue(),
-     * same as the per-row [GridFieldGroupable] hidden inputs. Falls back to the raw request var
-     * for custom divider templates still using the pre-2.4 top-level {groupsField}[key][] naming.
+     * same as the per-row [GridFieldGroupable] hidden inputs. The grid value is the only source:
+     * the fallback to pre-2.4 top-level {groupsField}[key][] request vars is removed in 5.0.0 (#10),
+     * and with it the lookup of the current controller (Controller::curr()/has_curr()).
      *
      * @return array|null ['key' => [...], 'val' => [...]] or null when nothing was submitted
      */
@@ -1778,19 +1770,6 @@ class GridFieldGroupable
         # dataValue(), not Value(): Value() is removed in SS6
         $value = $grid->dataValue();
         $groupData = is_array($value) ? ($value[$groupsFieldOnSource] ?? null) : null;
-
-        # Valid on SS6 (no has_curr(); curr() returns null silently) and silent on an empty SS5 stack,
-        # where a bare curr() raises E_USER_WARNING - see SSKB profiles/core-principles.md (has_curr block)
-        # Only look for a controller when the fallback is needed (v2 short-circuited on !$groupData too)
-        # (looking it up on every save raised has_curr()'s 5.4 deprecation notice on SS5, even when the
-        # grid value already carried the groups)
-        if (!$groupData) {
-            $controller = (method_exists(Controller::class, 'has_curr') && !Controller::has_curr()) ? null : Controller::curr();
-            if ($controller) {
-                # BC fallback: pre-2.4 divider templates submitted top-level {groupsField}[key][] inputs
-                $groupData = $controller->getRequest()->requestVar($groupsFieldOnSource);
-            }
-        }
 
         return $groupData;
     }
