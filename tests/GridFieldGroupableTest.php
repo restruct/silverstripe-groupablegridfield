@@ -200,10 +200,10 @@ class GridFieldGroupableTest extends SapphireTest
             ],
         ]);
 
-        # The component's own flag stays at its default (true) — pre-fix this skipped the
-        # persistence branch and the drag silently reverted (bug #1); it must now follow
-        # OrderableRows::getImmediateUpdate() === false
-        $this->assertTrue($groupable->immediateUpdate);
+        # Pre-fix the component's own flag (then a public $immediateUpdate, default true) skipped
+        # the persistence branch and the drag silently reverted (bug #1); it must follow
+        # OrderableRows::getImmediateUpdate() === false. The flag itself is gone since 5.0.0 (#10),
+        # so the assertion that it stayed true is gone with it.
 
         $groupable->handleSave($grid, $Source);
 
