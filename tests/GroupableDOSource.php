@@ -6,7 +6,7 @@ use SilverStripe\Dev\TestOnly;
 use SilverStripe\ORM\DataObject;
 
 /**
- * Source fixture for DataObject mode tests — mirrors ELP's KK docs:
+ * Source fixture for DataObject mode tests - a typical shape:
  * groups come from a relation of real DataObjects (Sections), items hold an FK to their group.
  */
 class GroupableDOSource extends DataObject implements TestOnly
