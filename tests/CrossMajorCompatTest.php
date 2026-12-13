@@ -152,7 +152,7 @@ class CrossMajorCompatTest extends SapphireTest
     {
         $controller = $this->pushController();
         $this->logInWithPermission('ADMIN');
-        $Source = GroupableDOSource::create(['Title' => 'KK Doc']);
+        $Source = GroupableDOSource::create(['Title' => 'Source doc']);
         $Source->write();
         [$grid] = $this->buildDataObjectGrid($Source, $controller);
         $button = GridFieldAddNewDataObjectGroupButton::create()->setPlaceholder('Name "quoted"');
@@ -173,7 +173,7 @@ class CrossMajorCompatTest extends SapphireTest
     {
         $controller = $this->pushController();
         $this->logInWithPermission('ADMIN');
-        $Source = GroupableDOSource::create(['Title' => 'KK Doc']);
+        $Source = GroupableDOSource::create(['Title' => 'Source doc']);
         $Source->write();
         $One = GroupableSection::create(['Name' => 'One', 'Sort' => 1, 'SourceID' => $Source->ID]);
         $One->write();

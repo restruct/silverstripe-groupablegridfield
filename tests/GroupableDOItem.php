@@ -6,7 +6,7 @@ use SilverStripe\Dev\TestOnly;
 use SilverStripe\ORM\DataObject;
 
 /**
- * Item fixture for DataObject mode tests — mirrors ELP's Questions:
+ * Item fixture for DataObject mode tests - a typical shape:
  * group membership is a real FK (SectionID) on the item itself.
  */
 class GroupableDOItem extends DataObject implements TestOnly

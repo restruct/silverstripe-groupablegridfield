@@ -143,7 +143,7 @@ class GridFieldGroupableTest extends SapphireTest
      */
     protected function createDataObjectFixture(): array
     {
-        $Source = GroupableDOSource::create(['Title' => 'KK Doc']);
+        $Source = GroupableDOSource::create(['Title' => 'Source doc']);
         $Source->write();
 
         $SectionOne = GroupableSection::create(['Name' => 'Section One', 'Code' => 'S1', 'Sort' => 1, 'SourceID' => $Source->ID]);
