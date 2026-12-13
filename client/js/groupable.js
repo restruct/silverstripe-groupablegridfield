@@ -206,66 +206,20 @@
 
                 // if a boundary/whole group was dragged...
                 if (wasGroupBoundaryDrag) {
-                    // insert items at helper position and remove helper (<div>)
-                    ui.item.after(ui.item.data('multidrag'));
-                    // remove original
-                    ui.item.data('original').remove();
-                    // and remove dragged container div
-                    ui.item.remove();
-
-                    // Check if group sorting is enabled (DataObject mode)
-                    var groupSortable = grid.data('groupable-sortable') === 'true' || grid.data('groupable-sortable') === true;
-                    var mode = grid.data('groupable-mode');
-
-                    if (groupSortable && mode === 'dataobject') {
-                        // Collect new group order (IDs of group DataObjects)
-                        var groupOrder = [];
-                        this.find('.groupable-bound').each(function() {
-                            var groupId = $(this).data('groupId');
-                            // Only include actual DataObject groups (not the empty/unassigned group)
-                            if (groupId && groupId !== null) {
-                                groupOrder.push(groupId);
-                            }
-                        });
-
-                        // Post new group order to server
-                        if (groupOrder.length > 0 && grid.data("immediate-update")) {
-                            var reorderUrl = grid.data("url-group-reorder");
-
-                            $.ajax({
-                                url: reorderUrl,
-                                type: 'POST',
-                                headers: securityHeaders(grid),
-                                data: { 'group_order': groupOrder },
-                                dataType: 'json',
-                                success: function(response) {
-                                    if (response.success) {
-                                        // Show message if provided
-                                        if (response.message && typeof ss !== 'undefined' && ss.StatusMessage) {
-                                            ss.StatusMessage(response.message);
-                                        }
-                                        // Optionally reload with new HTML
-                                        if (response.html) {
-                                            grid.replaceWith(response.html);
-                                        }
-                                    } else {
-                                        alert(response.message || 'Reorder failed');
-                                        // Reload to restore original order
-                                        grid.reload();
-                                    }
-                                },
-                                error: function(xhr, status, error) {
-                                    console.error('Error reordering groups:', error);
-                                    alert('Error reordering groups: ' + error);
-                                    grid.reload();
-                                }
-                            });
-                            return; // Don't continue to item reordering
-                        }
-                    }
-
-                    // Legacy mode or non-immediate: mark form as changed
-                    $('.cms-edit-form').addClass('changed');
+                    // Up to 4.x the helper held CLONES of the divider and its items, which replaced the
+                    // originals here (and lost their .data(), handlers and other scripts' state). Since
+                    // 5.0.0 (#10) ui.item is the original divider and its original item rows were
+                    // detached for the drag (see enhancedHelper); they are put back after it once the
+                    // drag has settled. Deferred to a microtask because a CANCELLED drag
+                    // (sortable('cancel')) triggers this stop event first and only then moves the
+                    // divider back to where it came from: putting the items back now would leave them
+                    // at the drop position. By the microtask the divider is where it stays, either way.
+                    var self = this;
+                    var draggedBound = ui.item;
+                    Promise.resolve().then(function() {
+                        self.restoreGroupItems(draggedBound);
+                        self.afterGroupDrag(grid);
+                    });
                     return;
                 }
 
@@ -389,6 +343,79 @@
 
             },
 
+            /**
+             * Put the item rows detached for a whole-group drag back directly after their divider.
+             * Safe to call when nothing is detached.
+             */
+            restoreGroupItems: function(bound) {
+                var items = bound.data('groupableDetachedItems');
+                if (!items) {
+                    return;
+                }
+                bound.removeData('groupableDetachedItems');
+                bound.after(items);
+            },
+
+            /**
+             * After a whole-group drag: store the new group order (DataObject mode, immediate saving),
+             * else mark the form changed.
+             */
+            afterGroupDrag: function(grid) {
+                // Check if group sorting is enabled (DataObject mode)
+                var groupSortable = grid.data('groupable-sortable') === 'true' || grid.data('groupable-sortable') === true;
+                var mode = grid.data('groupable-mode');
+
+                if (groupSortable && mode === 'dataobject') {
+                    // Collect new group order (IDs of group DataObjects)
+                    var groupOrder = [];
+                    this.find('.groupable-bound').each(function() {
+                        var groupId = $(this).data('groupId');
+                        // Only include actual DataObject groups (not the empty/unassigned group)
+                        if (groupId && groupId !== null) {
+                            groupOrder.push(groupId);
+                        }
+                    });
+
+                    // Post new group order to server
+                    if (groupOrder.length > 0 && grid.data("immediate-update")) {
+                        var reorderUrl = grid.data("url-group-reorder");
+
+                        $.ajax({
+                            url: reorderUrl,
+                            type: 'POST',
+                            headers: securityHeaders(grid),
+                            data: { 'group_order': groupOrder },
+                            dataType: 'json',
+                            success: function(response) {
+                                if (response.success) {
+                                    // Show message if provided
+                                    if (response.message && typeof ss !== 'undefined' && ss.StatusMessage) {
+                                        ss.StatusMessage(response.message);
+                                    }
+                                    // Optionally reload with new HTML
+                                    if (response.html) {
+                                        grid.replaceWith(response.html);
+                                    }
+                                } else {
+                                    alert(response.message || 'Reorder failed');
+                                    // Reload to restore original order
+                                    grid.reload();
+                                }
+                            },
+                            error: function(xhr, status, error) {
+                                console.error('Error reordering groups:', error);
+                                alert('Error reordering groups: ' + error);
+                                grid.reload();
+                            }
+                        });
+                        return; // Don't continue to item reordering
+                    }
+                }
+
+                // Legacy mode or non-immediate: mark form as changed
+                $('.cms-edit-form').addClass('changed');
+            },
+
             applyenhancedsorthelper: function(){
                 // Enhance helper function to support groups of items
                 var mainHelper = this.sortable('option', 'helper');
@@ -411,36 +438,21 @@
 
                     // drag multiple in group (only for actual groups with groupable-advanced-bound)
                     if (row.hasClass('groupable-advanced-bound')) {
-                        // Clone the selected items into an array (row + all items until next group boundary)
-                        // Use .groupable-bound to stop at ANY boundary including "unassigned" group
-                        var drag_target = row;
-                        var originals = row.nextUntil('.groupable-bound').addBack();
-                        var group_items = originals.clone();
+                        // The group's item rows: all rows up to the next boundary. Use .groupable-bound to
+                        // stop at ANY boundary including "unassigned" group
+                        var items = row.nextUntil('.groupable-bound');
 
-                        // .clone() only carries markup/attribute state — the jQuery .data() store and LIVE
-                        // form values (properties) are lost. Group identity (groupKey/name/id) is covered by
-                        // data-* attributes on the divider row (see divider templates; .data() reads fall
-                        // back to attributes), but unsaved form state on the cloned rows — an in-flight
-                        // section rename, drag-set hidden group inputs, multidrag checkboxes — must be
-                        // copied over explicitly (index-aligned), else it silently reverts after group-drag.
-                        var origInputs = originals.find('input, select, textarea');
-                        group_items.find('input, select, textarea').each(function(idx) {
-                            var orig = origInputs.eq(idx);
-                            if (orig.is(':checkbox, :radio')) {
-                                this.checked = orig.prop('checked');
-                            } else {
-                                $(this).val(orig.val());
-                            }
-                        });
-
-                        // Store clones for restore, and reference to original
-                        row.data('multidrag', group_items).data('original', drag_target);
-
-                        // Remove the items from source (not the row - sortable manages that)
-                        row.nextUntil('.groupable-bound').remove();
-
-                        // Create the helper - simple div containing the cloned items
-                        var helper = $('<div/>').append(group_items);
+                        // The helper is only a picture of the group that follows the pointer: clones of
+                        // the divider and its items, thrown away when the drag ends. The ORIGINAL rows
+                        // move: sortable hides and then moves the divider (row) itself, and the item rows
+                        // are detached here and put back after the divider in onsortstop (also after a
+                        // cancelled drag). detach(), not remove(): it keeps their jQuery .data(), event
+                        // handlers, live input values and any state other scripts keep on the nodes, so
+                        // nothing has to be copied over. Up to 4.x the clones replaced the originals,
+                        // which lost all of that unless copied by hand (2.4.1 copied input values index
+                        // by index, which broke as soon as rows differed in markup) (#10).
+                        var helper = $('<div/>').append(row.clone().add(items.clone()));
+                        row.data('groupableDetachedItems', items.detach());
                         return helper;
                     } else {
                         // return existing/regular helper

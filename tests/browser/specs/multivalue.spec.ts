@@ -121,8 +121,9 @@ test('after dragging a whole group, an item dropped into it is saved with that g
     expect(requests, 'a group drag sends nothing by itself').toBe(0);
     await expect(editForm(page)).toHaveClass(/\bchanged\b/);
 
-    // The Beta divider is now a clone made for the drag; dropping I4 under it must still send
-    // Beta's key. Before 2.4.1 the clone had lost it and the item was saved unassigned.
+    // Up to 4.x the Beta divider was now a clone made for the drag (since 5.0.0 it is the original
+    // row, #10); dropping I4 under it must still send Beta's key. Before 2.4.1 the clone had lost it
+    // and the item was saved unassigned.
     const posted = waitForGridPost(page, 'group_assignment');
     await dragRow(page, itemRow(grid, 'I4'), itemRow(grid, 'I3'), 'above');
     const request = await posted;
