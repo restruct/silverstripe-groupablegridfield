@@ -776,6 +776,9 @@ class GridFieldGroupable
         $grid->setAttribute('data-groupable-itemfield', $this->getOption('groupField'));
         // DataObject mode specific attributes
         $grid->setAttribute('data-groupable-sortable', $this->groupSortField ? 'true' : 'false');
+        # Name of the hidden inputs a whole-group drag writes with deferred saving, read back by
+        # saveSubmittedGroupOrder() on form save (#22); namespaced under the grid like the per-row inputs
+        $grid->setAttribute('data-groupable-group-order-name', $grid->getName() . '[GridFieldGroupableGroupOrder][]');
         $grid->setAttribute('data-url-group-action', $grid->Link('group_action'));
         $grid->setAttribute('data-url-group-delete', $grid->Link('group_delete'));
         $grid->setAttribute('data-groupable-delete-mode', $this->deleteMode);
@@ -1194,67 +1197,8 @@ class GridFieldGroupable
         }
 
         try {
-            $relationName = $this->groupsRelation;
-            $groupList = $record->$relationName();
-            $sortField = $this->groupSortField;
-
-            // Extension hook before reordering
-            $this->extend('onBeforeReorderGroups', $grid, $record, $groupList, $sortedIDs);
-
-            // Determine where sort field lives
-            $sortTable = $this->getGroupSortTable($groupList);
-
-            // Update sort values
-            $sort = 1;
-            foreach ($sortedIDs as $groupID) {
-                if ($groupList instanceof ManyManyList) {
-                    // Check if sort field is in extra fields
-                    $extra = $groupList->getExtraFields();
-                    if ($extra && array_key_exists($sortField, $extra)) {
-                        // Update via many_many extra fields
-                        $group = $groupList->byID($groupID);
-                        if ($group) {
-                            $groupList->add($group, [$sortField => $sort]);
-                        }
-                    } else {
-                        // Sort field is on the DataObject
-                        $group = $groupList->byID($groupID);
-                        if ($group) {
-                            $group->$sortField = $sort;
-                            $group->write();
-                        }
-                    }
-                } elseif ($groupList instanceof ManyManyThroughList) {
-                    // For through lists, update the join record
-                    $group = $groupList->byID($groupID);
-                    if ($group) {
-                        // Access through record and update
-                        $throughList = $groupList->filter('ID', $groupID);
-                        foreach ($throughList as $throughRecord) {
-                            $joinRecord = $throughRecord->getJoin();
-                            if ($joinRecord && $joinRecord->hasField($sortField)) {
-                                $joinRecord->$sortField = $sort;
-                                $joinRecord->write();
-                            } else {
-                                // Fallback: sort on main object
-                                $throughRecord->$sortField = $sort;
-                                $throughRecord->write();
-                            }
-                        }
-                    }
-                } else {
-                    // Regular has_many - sort field is on the DataObject
-                    $group = $groupList->byID($groupID);
-                    if ($group) {
-                        $group->$sortField = $sort;
-                        $group->write();
-                    }
-                }
-                $sort++;
-            }
-
-            // Extension hook after reordering
-            $this->extend('onAfterReorderGroups', $grid, $record, $groupList, $sortedIDs);
+            # Shared with handleSave(), which applies an order submitted with the form in deferred mode (#22)
+            $this->applyGroupOrder($grid, $record, $sortedIDs);
 
             // Clear relation cache so FieldHolder renders with fresh data
             $record->flushCache(true);
@@ -1271,6 +1215,83 @@ class GridFieldGroupable
                 'message' => 'Error reordering groups: ' . $e->getMessage(),
             ]);
         }
+    }
+
+    /**
+     * Store a group order (DataObject mode): the groups of $record's groups relation get the sort
+     * values 1, 2, 3... in the order of $sortedIDs. IDs that are not groups of $record are skipped,
+     * so a forged order cannot touch another record's groups. Runs the onBeforeReorderGroups and
+     * onAfterReorderGroups hooks. Used by the group_reorder endpoint (immediate saving) and by
+     * handleSave() (deferred saving, #22); the callers check permissions first.
+     *
+     * @param GridField $grid
+     * @param DataObject $record The record that owns the groups relation
+     * @param int[] $sortedIDs Group IDs in their new order
+     * @throws Exception If the group sort field cannot be found
+     */
+    protected function applyGroupOrder(GridField $grid, DataObject $record, array $sortedIDs): void
+    {
+        $relationName = $this->groupsRelation;
+        $groupList = $record->$relationName();
+        $sortField = $this->groupSortField;
+
+        // Extension hook before reordering
+        $this->extend('onBeforeReorderGroups', $grid, $record, $groupList, $sortedIDs);
+
+        // Determine where sort field lives
+        $sortTable = $this->getGroupSortTable($groupList);
+
+        // Update sort values
+        $sort = 1;
+        foreach ($sortedIDs as $groupID) {
+            if ($groupList instanceof ManyManyList) {
+                // Check if sort field is in extra fields
+                $extra = $groupList->getExtraFields();
+                if ($extra && array_key_exists($sortField, $extra)) {
+                    // Update via many_many extra fields
+                    $group = $groupList->byID($groupID);
+                    if ($group) {
+                        $groupList->add($group, [$sortField => $sort]);
+                    }
+                } else {
+                    // Sort field is on the DataObject
+                    $group = $groupList->byID($groupID);
+                    if ($group) {
+                        $group->$sortField = $sort;
+                        $group->write();
+                    }
+                }
+            } elseif ($groupList instanceof ManyManyThroughList) {
+                // For through lists, update the join record
+                $group = $groupList->byID($groupID);
+                if ($group) {
+                    // Access through record and update
+                    $throughList = $groupList->filter('ID', $groupID);
+                    foreach ($throughList as $throughRecord) {
+                        $joinRecord = $throughRecord->getJoin();
+                        if ($joinRecord && $joinRecord->hasField($sortField)) {
+                            $joinRecord->$sortField = $sort;
+                            $joinRecord->write();
+                        } else {
+                            // Fallback: sort on main object
+                            $throughRecord->$sortField = $sort;
+                            $throughRecord->write();
+                        }
+                    }
+                }
+            } else {
+                // Regular has_many - sort field is on the DataObject
+                $group = $groupList->byID($groupID);
+                if ($group) {
+                    $group->$sortField = $sort;
+                    $group->write();
+                }
+            }
+            $sort++;
+        }
+
+        // Extension hook after reordering
+        $this->extend('onAfterReorderGroups', $grid, $record, $groupList, $sortedIDs);
     }
 
     /**
@@ -1691,6 +1712,13 @@ class GridFieldGroupable
             $this->updateGroupsOnRecord($record, $groupsFieldOnSource, $groupData);
         }
 
+        # DataObject mode, deferred saving: a whole-group drag left the new group order in hidden
+        # inputs ({GridName}[GridFieldGroupableGroupOrder][]); store it now. Up to 5.0.0 nothing wrote
+        # it, so the dragged order was lost on save (#22). In immediate mode group_reorder stored it.
+        if (!$this->getImmediateUpdate($grid)) {
+            $this->saveSubmittedGroupOrder($grid, $record);
+        }
+
         // and update each record's section if not already done via Ajax
         # Derived from GridFieldOrderableRows, not an own flag: an own flag (default true) did not follow
         # OrderableRows::setImmediateUpdate(false), so the JS deferred to form-save while this branch was
@@ -1747,6 +1775,36 @@ class GridFieldGroupable
             }
         }
 
+    }
+
+    /**
+     * Deferred saving, DataObject mode: store the group order the form submitted, if any (#22).
+     *
+     * groupable.js writes {GridName}[GridFieldGroupableGroupOrder][] inputs only after a
+     * whole-group drag, so a save without one submits no order and renumbers nothing.
+     *
+     * @param GridField $grid
+     * @param DataObjectInterface $record The record the form saves into, which owns the groups
+     */
+    protected function saveSubmittedGroupOrder(GridField $grid, DataObjectInterface $record): void
+    {
+        if (!$this->isDataObjectMode() || !$this->groupSortField || !$record instanceof DataObject) {
+            return;
+        }
+
+        # dataValue(), not Value(): Value() is removed in SS6
+        $values = $grid->dataValue();
+        $sortedIDs = is_array($values) ? ($values['GridFieldGroupableGroupOrder'] ?? null) : null;
+        if (!is_array($sortedIDs)) {
+            return;
+        }
+        # Same cleaning as handleGroupReorder()
+        $sortedIDs = array_filter(array_map('intval', $sortedIDs));
+        if (empty($sortedIDs) || !$record->canEdit()) {
+            return;
+        }
+
+        $this->applyGroupOrder($grid, $record, $sortedIDs);
     }
 
     /**
