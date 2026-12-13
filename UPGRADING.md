@@ -1,5 +1,20 @@
 # Upgrading
 
+## To 5.x from 4.x
+
+5.0.0 removes what 4.x kept only for backward compatibility with 2.x before 2.4 (#10). Most
+projects need only the constraint change: `"restruct/silverstripe-groupable-gridfield": "^5"`.
+Check your code for each point below.
+
+| Removed | Use instead |
+|---|---|
+| `GridFieldGroupable::$immediateUpdate` (public property) | `GridFieldOrderableRows::setImmediateUpdate(bool)`. Immediate or deferred saving has followed the OrderableRows component since 2.4.0; the property only counted without one, which `GridFieldGroupable` does not support. Setting it is now silently ignored (the component's base class stores unknown properties as data); reading it throws an `ArgumentCountError`, because the base class resolves it to `getImmediateUpdate()`, which needs the grid. `GridFieldGroupable::getImmediateUpdate($grid)` tells you the mode in effect. |
+| Groups submitted as top-level `{groupsField}[key][]` / `[val][]` request vars (a custom divider template from before 2.4.0) | Name the inputs under the grid: `{GridName}[{groupsField}][key][]` and `[val][]`, as `GFEnhancedGroupableDivider.ss` has since 2.4.0. Top-level inputs are now ignored on save and on a dragged group boundary: the groups stay as they were, without an error. |
+| Whole-group drag replacing the rows with clones | Nothing to do, unless your own script relied on it. The original divider and item rows are moved now, keeping their jQuery `.data()`, event handlers and live input values. A script that looked up the dragged rows again after a group drag because the old ones were gone can keep doing so; one that held on to the clones (`ui.item.data('multidrag')`, `ui.item.data('original')`) must use the rows in the grid instead: those two data keys no longer exist. |
+
+Also new in 5.0.0, no action needed: `handleSave()` no longer looks up the current controller
+(`Controller::curr()`), so a save outside a request (a task, a queued job) has nothing to warn about.
+
 ## To 4.x from 2.x
 
 Most projects need only the constraint change: `"restruct/silverstripe-groupable-gridfield": "^4"`.

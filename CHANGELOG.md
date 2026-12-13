@@ -1,5 +1,46 @@
 # Changelog
 
+## 5.0.0 (2026-12-13)
+
+API cleanup (#10): what 4.x kept only for code written against 2.x before 2.4 is removed. See
+[UPGRADING.md](UPGRADING.md) for each removed API and what to use instead. Silverstripe 5 and 6,
+as 4.x.
+
+### Breaking
+
+- **`GridFieldGroupable::$immediateUpdate` is removed.** Immediate or deferred saving follows
+  `GridFieldOrderableRows::setImmediateUpdate()` alone, as the JavaScript always did; the property
+  only counted without an OrderableRows component (unsupported) and could make the PHP save paths
+  and the script disagree again (the silent drag-revert fixed in 2.4.0). Without OrderableRows
+  `getImmediateUpdate($grid)` now answers `true`, the property's old default. Setting the property
+  is now ignored; reading it throws.
+- **Groups submitted as top-level `{groupsField}[key][]` / `[val][]` request vars are ignored**, on
+  form save (`handleSave()`) and on a dragged group boundary (`handleGroupAssignment()`). Divider
+  inputs have been named under the grid (`{GridName}[{groupsField}][...]`) since 2.4.0; the fallback
+  was for custom divider templates from before that. With it goes the lookup of the current
+  controller on save.
+- **A whole-group drag moves the original rows** instead of replacing them with clones. The
+  divider and its item rows keep their jQuery `.data()`, event handlers, live input values and
+  whatever else other scripts keep on them; 2.4.1's index-by-index copy of input values into the
+  clones is gone with the clones. The `multidrag` and `original` jQuery data keys on the dragged
+  divider no longer exist.
+
+### Fixed
+
+- A whole-group drag cancelled half-way (jQuery UI `sortable('cancel')`, from a script or a
+  callback returning `false`) left a second, empty divider of the dragged group behind, with the
+  group's items under the copy at the drop position. The rows now stay where they were. Measured on
+  Silverstripe 5 and 6 with the browser specs in `tests/browser/specs/groupdrag.spec.ts`, which
+  fail on 4.1.1.
+
+### Tests
+
+- `ApiCleanupTest` covers the removed APIs; `CrossMajorCompatTest`'s check that the pre-2.4
+  fallback still worked is removed with the fallback. The `handleReorder` forwarding contract
+  (`testHandleGroupAssignmentImmediateAjax*`, #12) is unchanged and green.
+- Browser specs for whole-group dragging: the original nodes, their data and unsaved values survive
+  the drag, and a cancelled drag changes nothing.
+
 ## 4.1.1 (2026-11-09)
 
 ### Security
