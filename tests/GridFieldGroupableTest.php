@@ -252,6 +252,77 @@ class GridFieldGroupableTest extends SapphireTest
     }
 
     // ========================================
+    // #22: DataObject mode, deferred saving: the group order travels with the form save
+    // ========================================
+
+    public function testHandleSaveStoresSubmittedGroupOrderWhenOrderableNotImmediate(): void
+    {
+        [$Source, $SectionOne, $SectionTwo] = $this->createDataObjectFixture();
+        [$grid, $groupable] = $this->buildDataObjectGrid($Source, immediate: false);
+
+        # The hidden inputs groupable.js writes after a whole-group drag in deferred mode
+        $grid->setValue([
+            'GridFieldGroupableGroupOrder' => [(string) $SectionTwo->ID, (string) $SectionOne->ID],
+        ]);
+
+        $groupable->handleSave($grid, $Source);
+
+        $this->assertSame(1, (int) GroupableSection::get()->byID($SectionTwo->ID)->Sort);
+        $this->assertSame(2, (int) GroupableSection::get()->byID($SectionOne->ID)->Sort);
+    }
+
+    public function testHandleSaveLeavesGroupOrderAloneWithoutSubmittedOrder(): void
+    {
+        [$Source, $SectionOne, $SectionTwo] = $this->createDataObjectFixture();
+        [$grid, $groupable] = $this->buildDataObjectGrid($Source, immediate: false);
+
+        # A save without a group drag submits no order: nothing is renumbered
+        $grid->setValue(['GridFieldGroupable' => []]);
+
+        $groupable->handleSave($grid, $Source);
+
+        $this->assertSame(1, (int) GroupableSection::get()->byID($SectionOne->ID)->Sort);
+        $this->assertSame(2, (int) GroupableSection::get()->byID($SectionTwo->ID)->Sort);
+    }
+
+    public function testHandleSaveGroupOrderOnlyTouchesGroupsOfTheRecord(): void
+    {
+        [$Source, $SectionOne, $SectionTwo] = $this->createDataObjectFixture();
+        [$Other, $OtherSection] = $this->createDataObjectFixture();
+        [$grid, $groupable] = $this->buildDataObjectGrid($Source, immediate: false);
+
+        # A forged order naming a group of another record: that group keeps its sort value
+        $grid->setValue([
+            'GridFieldGroupableGroupOrder' => [(string) $OtherSection->ID, (string) $SectionTwo->ID, (string) $SectionOne->ID],
+        ]);
+
+        $groupable->handleSave($grid, $Source);
+
+        $this->assertSame(1, (int) GroupableSection::get()->byID($OtherSection->ID)->Sort, 'a group of another record is not touched');
+        $this->assertLessThan(
+            (int) GroupableSection::get()->byID($SectionOne->ID)->Sort,
+            (int) GroupableSection::get()->byID($SectionTwo->ID)->Sort,
+            'the record\'s own groups are stored in the submitted order'
+        );
+    }
+
+    public function testHandleSaveIgnoresSubmittedGroupOrderWhenOrderableImmediate(): void
+    {
+        [$Source, $SectionOne, $SectionTwo] = $this->createDataObjectFixture();
+        [$grid, $groupable] = $this->buildDataObjectGrid($Source, immediate: true);
+
+        # In immediate mode the order was stored by group_reorder already; the form save leaves it
+        $grid->setValue([
+            'GridFieldGroupableGroupOrder' => [(string) $SectionTwo->ID, (string) $SectionOne->ID],
+        ]);
+
+        $groupable->handleSave($grid, $Source);
+
+        $this->assertSame(1, (int) GroupableSection::get()->byID($SectionOne->ID)->Sort);
+        $this->assertSame(2, (int) GroupableSection::get()->byID($SectionTwo->ID)->Sort);
+    }
+
+    // ========================================
     // Item #4: groups data read from the grid's submitted value
     // ========================================
 
